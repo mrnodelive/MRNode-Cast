@@ -136,6 +136,7 @@ setInterval(showInfo, 10000);
 $('volInternal').oninput = (e) => { if (pcmGain) pcmGain.gain.value = e.target.value / 100; };
 $('volMic').oninput = (e) => { mic.volume = e.target.value / 100; };
 $('disconnect').onclick = () => window.cast.disconnect();
+for (const b of document.querySelectorAll('[data-link]')) b.onclick = () => window.cast.openLink(b.dataset.link);
 
 const toggleFullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen());
 $('fullscreen').onclick = toggleFullscreen;

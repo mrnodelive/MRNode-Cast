@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -153,7 +154,26 @@ private fun CastScreen() {
                 Text("INICIAR TRANSMISIÓN")
             }
         }
+        Promo()
         Text("MRNode Cast · Powered by MRNode", color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun Promo() {
+    val browser = LocalUriHandler.current
+    // runCatching: evita que la app se cierre si el teléfono no tiene navegador.
+    fun open(url: String) { runCatching { browser.openUri(url) } }
+
+    Section("MRNode Chat · Publicidad") {
+        Text(
+            "Mensajería descentralizada y cifrada de extremo a extremo, sin número ni correo. Para Windows y Android. Activar tu nodo cuesta 1 MRL.",
+            color = Muted, fontSize = 13.sp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { open("https://mrnode.live") }) { Text("Ir a la web", fontSize = 12.sp) }
+            OutlinedButton(onClick = { open("https://www.paypal.com/donate/?hosted_button_id=3KN8HY4ECQQZA") }) { Text("Donar con PayPal", fontSize = 12.sp) }
+        }
     }
 }
 

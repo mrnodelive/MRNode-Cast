@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, session } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, session, shell } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -6,6 +6,11 @@ const crypto = require('crypto');
 const { startSignaling } = require('./signaling');
 
 const PORT = 8765;
+// Únicos enlaces que la interfaz puede abrir en el navegador.
+const LINKS = {
+  web: 'https://mrnode.live',
+  donate: 'https://www.paypal.com/donate/?hosted_button_id=3KN8HY4ECQQZA',
+};
 // Sin esto Chromium oculta la IP local (candidatos mDNS) y Android puede no resolverla.
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
 
@@ -65,6 +70,7 @@ else app.whenReady().then(() => {
 
   ipcMain.handle('info', () => ({ ips: localIps(), port: PORT, code, error: serverError }));
   ipcMain.on('signal', (_e, msg) => server.send(msg));
+  ipcMain.on('open-link', (_e, key) => { if (Object.hasOwn(LINKS, key)) shell.openExternal(LINKS[key]); });
   ipcMain.on('disconnect', () => server.disconnect());
 });
 
