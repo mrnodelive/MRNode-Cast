@@ -12,9 +12,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -60,15 +62,25 @@ private fun CastScreen() {
     val prefs = remember { context.getSharedPreferences("cast", 0) }
     var host by remember { mutableStateOf(prefs.getString("host", "") ?: "") }
     var code by remember { mutableStateOf("") }
-    var shortSide by remember { mutableIntStateOf(prefs.getInt("res", 720)) }
-    var fps by remember { mutableIntStateOf(prefs.getInt("fps", 30)) }
-    var bitrate by remember { mutableIntStateOf(prefs.getInt("bitrate", 0)) }
     var audio by remember { mutableStateOf(AudioMode.entries[prefs.getInt("audio", 1)]) }
-
-    var mode by remember { mutableStateOf(VideoMode.entries[prefs.getInt("mode", 0)]) }
 
     val metrics = remember { Screen.metrics(context) }
     val refreshRate = remember { Screen.maxRefreshRate(context) }
+    val screenShort = minOf(metrics.widthPixels, metrics.heightPixels)
+    val best = remember { Screen.recommend(metrics.widthPixels, metrics.heightPixels, refreshRate) }
+
+    // Nunca se permite superar la pantalla del teléfono.
+    fun resolutionAllowed(value: Int) = value == 0 || value <= screenShort
+    fun fpsAllowed(value: Int) = value == 30 || value <= refreshRate + 1
+
+    // Sin ajustes guardados (o si ya no son válidos) se usa lo recomendado.
+    var shortSide by remember {
+        mutableIntStateOf(prefs.getInt("res", best.shortSide).takeIf { resolutionAllowed(it) } ?: best.shortSide)
+    }
+    var fps by remember { mutableIntStateOf(prefs.getInt("fps", best.fps).takeIf { fpsAllowed(it) } ?: best.fps) }
+    var bitrate by remember { mutableIntStateOf(prefs.getInt("bitrate", best.bitrateMbps)) }
+    var mode by remember { mutableStateOf(VideoMode.entries[prefs.getInt("mode", best.mode.ordinal)]) }
+
     val size = Screen.scale(metrics.widthPixels, metrics.heightPixels, shortSide)
     val supported = remember(size, fps) { Screen.h264Supports(size, fps) }
 
@@ -138,16 +150,46 @@ private fun CastScreen() {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Section("Vídeo") {
+        Section(
+            "Vídeo",
+            trailing = {
+                // Leyenda del punto verde; al tocarla se aplica todo lo recomendado.
+                Row(
+                    Modifier.clickable(enabled = editable, onClickLabel = "Aplicar lo recomendado") {
+                        shortSide = best.shortSide
+                        fps = best.fps
+                        bitrate = best.bitrateMbps
+                        mode = best.mode
+                    }.padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    GreenDot()
+                    Text("Recomendado", color = Connected, fontSize = 11.sp)
+                }
+            },
+        ) {
             Text("Pantalla: ${metrics.widthPixels} × ${metrics.heightPixels} · hasta $refreshRate Hz", color = Muted)
-            Choices(VideoMode.entries.map { it to it.label }, mode, editable) { mode = it }
+            Choices(VideoMode.entries.map { it to it.label }, mode, editable, recommended = best.mode) { mode = it }
             Text(mode.hint, color = Muted, fontSize = 12.sp)
-            Choices(listOf(480 to "480p", 720 to "720p", 1080 to "1080p", 0 to "Nativa"), shortSide, editable) { shortSide = it }
-            Choices(listOf(30, 60, 90, 120, 144).map { it to "$it FPS" }, fps, editable) { fps = it }
-            Choices(listOf(0 to "Bitrate auto") + listOf(2, 5, 8, 12, 20, 30, 50).map { it to "$it Mbps" }, bitrate, editable) { bitrate = it }
+            Choices(
+                listOf(480 to "480p", 720 to "720p", 1080 to "1080p", 0 to "Nativa"), shortSide, editable,
+                recommended = best.shortSide, allowed = { resolutionAllowed(it) },
+            ) { shortSide = it }
+            Choices(
+                listOf(30, 60, 90, 120, 144).map { it to "$it FPS" }, fps, editable,
+                recommended = best.fps, allowed = { fpsAllowed(it) },
+            ) { fps = it }
+            Choices(
+                listOf(0 to "Bitrate auto") + listOf(2, 5, 8, 12, 20, 30, 50).map { it to "$it Mbps" }, bitrate, editable,
+                recommended = best.bitrateMbps,
+            ) { bitrate = it }
             Text("Se enviará ${size.width} × ${size.height}", color = Muted)
-            if (fps > 60) Text("Más de 60 FPS depende del teléfono; algunos limitan la captura a 60. Compruébalo en el panel del PC.", color = Muted, fontSize = 12.sp)
-            if (fps > refreshRate + 1) Text("Tu pantalla no pasa de $refreshRate Hz.", color = LightRed)
+            // 60 no divide exacto a 90 ni a 144 Hz: los cuadros salen desparejos.
+            if (fps == 60 && (refreshRate == 90 || refreshRate == 144)) {
+                Text("Para más fluidez, pon la pantalla del celular en 60 Hz al transmitir.", color = Muted, fontSize = 12.sp)
+            }
+            if (fps > 60) Text("Más de 60 FPS depende del teléfono; algunos limitan la captura a 60.", color = Muted, fontSize = 12.sp)
             if (!supported) Text("Tu codificador H.264 podría no soportar esta combinación.", color = LightRed)
         }
         Section("Audio") {
@@ -192,21 +234,43 @@ private fun Promo() {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun Section(title: String, trailing: @Composable () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(14.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(title, color = LightRed, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = LightRed, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            trailing()
+        }
         content()
     }
 }
 
 @Composable
-private fun <T> Choices(options: List<Pair<T, String>>, selected: T, enabled: Boolean, onSelect: (T) -> Unit) {
+private fun GreenDot() {
+    Box(Modifier.size(7.dp).background(Connected, CircleShape))
+}
+
+@Composable
+private fun <T> Choices(
+    options: List<Pair<T, String>>,
+    selected: T,
+    enabled: Boolean,
+    recommended: T? = null,
+    allowed: (T) -> Boolean = { true },
+    onSelect: (T) -> Unit,
+) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (value, label) ->
-            FilterChip(selected = value == selected, enabled = enabled, onClick = { onSelect(value) }, label = { Text(label) })
+            val dot: (@Composable () -> Unit)? = if (value == recommended) ({ GreenDot() }) else null
+            FilterChip(
+                selected = value == selected,
+                enabled = enabled && allowed(value),
+                onClick = { onSelect(value) },
+                label = { Text(label) },
+                leadingIcon = dot,
+            )
         }
     }
 }

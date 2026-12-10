@@ -47,6 +47,8 @@ data class CastConfig(
 
 data class FrameSize(val width: Int, val height: Int)
 
+data class Recommendation(val shortSide: Int, val fps: Int, val bitrateMbps: Int, val mode: VideoMode)
+
 object Screen {
     @Suppress("DEPRECATION")
     fun metrics(context: Context): DisplayMetrics {
@@ -65,6 +67,22 @@ object Screen {
         val factor = if (shortSide == 0 || shortSide >= short) 1.0 else shortSide.toDouble() / short
         fun align(v: Int) = max(16, (v * factor / 16).roundToInt() * 16)
         return FrameSize(align(width), align(height))
+    }
+
+    /**
+     * Estimación a partir de la pantalla y del codificador; no es una prueba de rendimiento.
+     * 1080p solo si el codificador tiene margen (el doble de FPS), porque el juego también usa el teléfono.
+     */
+    fun recommend(width: Int, height: Int, refreshRate: Int): Recommendation {
+        val short = min(width, height)
+        val side = when {
+            short >= 1080 && h264Supports(scale(width, height, 1080), 120) -> 1080
+            short >= 720 -> 720
+            short >= 480 -> 480
+            else -> 0
+        }
+        val fps = if (refreshRate >= 59 && h264Supports(scale(width, height, side), 60)) 60 else 30
+        return Recommendation(side, fps, 0, VideoMode.BALANCED)
     }
 
     fun h264Supports(size: FrameSize, fps: Int): Boolean {
