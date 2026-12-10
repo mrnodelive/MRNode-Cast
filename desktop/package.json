@@ -3,7 +3,7 @@
   "productName": "MRNode Cast",
   "version": "0.2.0",
   "description": "Receptor local de pantalla y audio de Android",
-  "author": "MRNode",
+  "author": "Sebas Herrera",
   "private": true,
   "main": "electron/main.js",
   "scripts": {
@@ -13,6 +13,7 @@
   },
   "build": {
     "appId": "live.mrnode.cast",
+    "copyright": "Copyright © 2026 Sebas Herrera",
     "productName": "MRNode Cast",
     "files": [
       "electron/**",
@@ -24,6 +25,7 @@
       "output": "dist"
     },
     "win": {
+      "icon": "build/icon.png",
       "target": [
         {
           "target": "nsis",

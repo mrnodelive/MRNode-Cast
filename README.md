@@ -1,4 +1,8 @@
+<p align="center"><img src="desktop/build/icon.png" width="160" alt="Logo de MRNode"></p>
+
 # MRNode Cast
+
+Creado por **Sebas Herrera**.
 
 **La pantalla y el sonido de tu Android, en tu PC, por WiFi.**
 

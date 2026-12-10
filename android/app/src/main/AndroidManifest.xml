@@ -13,7 +13,8 @@
     <!-- usesCleartextTraffic: la señalización es ws:// dentro de la red local -->
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:label="MRNode Cast"
         android:theme="@style/Theme.MRNodeCast"
         android:usesCleartextTraffic="true">

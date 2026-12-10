@@ -86,7 +86,7 @@ class CastService : Service() {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("MRNode Cast")
             .setContentText("Compartiendo tu pantalla")
             .setContentIntent(open)

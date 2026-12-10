@@ -17,13 +17,13 @@ app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
 
 // La interfaz se sirve desde app:// porque AudioWorklet no carga módulos desde file://.
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
-const PAGES = { 'index.html': 'text/html', 'styles.css': 'text/css', 'app.js': 'text/javascript', 'pcm-worklet.js': 'text/javascript' };
+const PAGES = { 'index.html': 'text/html', 'styles.css': 'text/css', 'app.js': 'text/javascript', 'pcm-worklet.js': 'text/javascript', 'logo.png': 'image/png' };
 
 function servePage(request) {
   const name = new URL(request.url).pathname.slice(1);
   if (!Object.hasOwn(PAGES, name)) return new Response('No encontrado', { status: 404 });
   const body = fs.readFileSync(path.join(__dirname, '..', 'src', name));
-  return new Response(body, { headers: { 'content-type': `${PAGES[name]}; charset=utf-8` } });
+  return new Response(body, { headers: { 'content-type': PAGES[name] } });
 }
 
 const newCode = () => String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');

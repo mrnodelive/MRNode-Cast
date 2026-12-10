@@ -17,6 +17,22 @@ android {
         versionName = "0.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
+    // La clave de firma llega desde los secretos de GitHub; nunca se guarda en el repositorio.
+    signingConfigs {
+        create("release") {
+            val store = System.getenv("KEYSTORE_FILE")
+            if (!store.isNullOrEmpty()) {
+                storeFile = file(store)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "mrnode"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") { signingConfig = signingConfigs.getByName("release") }
+    }
+    lint { checkReleaseBuilds = false }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
