@@ -20,7 +20,6 @@
       "src/**",
       "package.json"
     ],
-    "extraResources": [{ "from": "vendor/scrcpy", "to": "scrcpy" }],
     "directories": {
       "output": "dist"
     },

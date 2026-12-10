@@ -142,25 +142,6 @@ $('smooth').onchange = (e) => {
   try { localStorage.setItem('smooth', e.target.value); } catch {}
 };
 
-let usbRunning = false;
-$('usbToggle').onclick = async () => {
-  if (usbRunning) return window.cast.usbStop();
-  $('usbToggle').disabled = true;
-  $('usbStatus').textContent = 'Buscando el teléfono…';
-  const result = await window.cast.usbStart({
-    fps: Number($('uFps').value), bitrate: Number($('uBitrate').value), size: Number($('uSize').value),
-    codec: $('uCodec').value, audio: $('uAudio').value, control: $('uControl').checked,
-  });
-  $('usbToggle').disabled = false;
-  if (!result.ok) $('usbStatus').textContent = result.error;
-};
-window.cast.onUsbStatus((s) => {
-  usbRunning = s.running;
-  $('usbToggle').textContent = s.running ? 'Cerrar USB' : 'Conectar por USB';
-  if (!s.running) $('usbStatus').textContent = s.error || '';
-  else $('usbStatus').textContent = s.fps === undefined ? 'Conectado por USB' : `Conectado por USB · ${s.fps} fps`;
-});
-
 for (const b of document.querySelectorAll('[data-link]')) b.onclick = () => window.cast.openLink(b.dataset.link);
 
 const toggleFullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen());

@@ -4,7 +4,6 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { startSignaling } = require('./signaling');
-const { createUsb } = require('./usb');
 
 const PORT = 8765;
 // Únicos enlaces que la interfaz puede abrir en el navegador.
@@ -31,7 +30,6 @@ let code = newCode();
 let win = null;
 let server = null;
 let serverError = null;
-let usb = null;
 
 const localIps = () =>
   Object.entries(os.networkInterfaces()).flatMap(([name, list]) =>
@@ -70,13 +68,6 @@ else app.whenReady().then(() => {
   });
   server.wss.on('error', (e) => { serverError = `No se pudo abrir el puerto ${PORT}: ${e.code || e.message}`; emit('server-error', serverError); });
 
-  usb = createUsb({
-    dir: app.isPackaged ? path.join(process.resourcesPath, 'scrcpy') : path.join(__dirname, '..', 'vendor', 'scrcpy'),
-    onStatus: (s) => emit('usb-status', s),
-  });
-  ipcMain.handle('usb-start', (_e, options) => usb.start(options));
-  ipcMain.on('usb-stop', () => usb.stop());
-
   ipcMain.handle('info', () => ({ ips: localIps(), port: PORT, code, error: serverError }));
   ipcMain.on('signal', (_e, msg) => server.send(msg));
   ipcMain.on('open-link', (_e, key) => { if (Object.hasOwn(LINKS, key)) shell.openExternal(LINKS[key]); });
@@ -84,5 +75,4 @@ else app.whenReady().then(() => {
 });
 
 app.on('second-instance', () => { if (win) { win.restore(); win.focus(); } });
-app.on('will-quit', () => usb?.shutdown());
 app.on('window-all-closed', () => app.quit());

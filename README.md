@@ -18,22 +18,8 @@ Sin cables, sin cuentas y sin Internet: solo necesitas que el celular y el compu
 - Escuchar el audio del celular, tu micrófono o ambos, con volumen separado.
 - Elegir la calidad: 480p, 720p, 1080p o nativa, de 30 a 144 FPS (según el teléfono).
 - Modos Equilibrado, Juegos y Nitidez.
-- Conexión por USB para más calidad y fluidez.
 - Pausar o detener la transmisión desde el celular.
 - Ver en el PC los FPS, el bitrate y el estado de la red.
-
-## Modo USB (para jugar)
-
-Más fluido que por WiFi y sin instalar nada en el celular.
-
-1. En el celular activa **Opciones de desarrollador** (toca 7 veces "Número de compilación") y luego **Depuración USB**.
-2. Conecta el cable USB.
-3. En el PC abre **Conexión por USB**, elige la calidad y pulsa **Conectar por USB**.
-4. Acepta en el celular el permiso de depuración.
-
-El video se abre en otra ventana (Alt+F para pantalla completa). El audio requiere Android 11 o superior. Los FPS reales dependen del teléfono. Desactiva la depuración USB cuando no la uses.
-
-El modo USB usa [scrcpy](https://github.com/Genymobile/scrcpy) de Genymobile (licencia Apache 2.0).
 
 ## Qué necesitas
 

@@ -34,18 +34,6 @@
       <div id="code">------</div>
       <p id="error" role="alert"></p>
     </section>
-    <details id="usb">
-      <summary>Conexión por USB</summary>
-      <p class="label">Activa la depuración USB y conecta el cable. No necesitas la app del celular. El video se abre en otra ventana (Alt+F: pantalla completa).</p>
-      <label>FPS máximos <select id="uFps"><option>60</option><option>90</option><option selected>120</option><option>144</option></select></label>
-      <label>Bitrate <select id="uBitrate"><option value="8">8 Mbps</option><option value="16" selected>16 Mbps</option><option value="32">32 Mbps</option><option value="50">50 Mbps</option></select></label>
-      <label>Resolución <select id="uSize"><option value="0">Nativa</option><option value="1920">Hasta 1920 px</option><option value="1280">Hasta 1280 px</option></select></label>
-      <label>Códec <select id="uCodec"><option value="h264">H.264</option><option value="h265">H.265</option></select></label>
-      <label>Audio (Android 11+) <select id="uAudio"><option value="output">Interno</option><option value="mic">Micrófono</option><option value="none">Sin audio</option></select></label>
-      <label class="check"><input id="uControl" type="checkbox"> Controlar el celular con ratón y teclado</label>
-      <button id="usbToggle">Conectar por USB</button>
-      <p id="usbStatus" role="status"></p>
-    </details>
     <section>
       <h3>Audio</h3>
       <label>Audio interno <input id="volInternal" type="range" min="0" max="100" value="100"></label>
