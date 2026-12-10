@@ -1,65 +1,78 @@
 # MRNode Cast
 
-Pantalla y audio de un Android (10 o superior) en un PC con Windows, por la red WiFi local. Sin Internet, cuentas ni servidores externos.
+**La pantalla y el sonido de tu Android, en tu PC, por WiFi.**
 
-Versión 0.1.0: primera versión de prueba.
+Sin cables, sin cuentas y sin Internet: solo necesitas que el celular y el computador estén en la misma red WiFi.
 
-## 1. Subir a GitHub
+### [⬇ Descargar](../../releases)
 
-Crea en GitHub un repositorio vacío llamado `mrnode-cast` y, dentro de esta carpeta:
+> Primera versión de prueba (0.1.0). Puede tener fallos.
 
-    git init
-    git add .
-    git commit -m "MRNode Cast 0.1.0"
-    git branch -M main
-    git remote add origin https://github.com/TU_USUARIO/mrnode-cast.git
-    git push -u origin main
+## Qué puedes hacer
 
-Usa git (o GitHub Desktop). Al arrastrar archivos en la web es fácil perder la carpeta oculta `.github`, que es la que compila.
+- Ver la pantalla del celular en el PC, también en pantalla completa.
+- Escuchar el audio del celular, tu micrófono o ambos, con volumen separado.
+- Elegir la calidad: 480p, 720p, 1080p o nativa, a 30 o 60 FPS.
+- Pausar o detener la transmisión desde el celular.
+- Ver en el PC los FPS, el bitrate y el estado de la red.
 
-## 2. Descargar el APK y el instalador
+## Qué necesitas
 
-En el repositorio, pestaña **Actions**: espera a que "Android APK" y "Windows EXE" terminen, ábrelos y descarga el archivo de la sección **Artifacts**.
-
-Si alguno sale en rojo, copia el texto del error y pégalo en el chat.
-
-## 3. Probar
-
-1. Instala el `.exe` en el PC. Windows SmartScreen puede avisar porque no está firmado: "Más información" → "Ejecutar de todas formas".
-2. Al abrirlo, permite el acceso en el firewall para **redes privadas**. La WiFi debe estar marcada como privada en Windows.
-3. Instala `app-debug.apk` en el teléfono (permite instalar de origen desconocido).
-4. En el teléfono escribe la IP y el código que muestra el PC, y pulsa **Iniciar transmisión**.
-5. Elige "toda la pantalla" cuando Android pregunte qué compartir.
-
-Primera prueba recomendada: 720p, 30 FPS, audio interno.
-
-El APK de pruebas se firma con una clave distinta en cada compilación: desinstala el anterior antes de instalar uno nuevo.
-
-## Problemas comunes
-
-| Síntoma | Qué revisar |
+| Celular | Computador |
 |---|---|
-| "No se pudo conectar" | Misma WiFi (no de invitados), IP correcta, firewall, VPN apagada |
-| Conecta pero no hay imagen | Firewall de Windows (tráfico UDP) |
-| No se oye una app | La app bloquea la captura de audio (llamadas y algunos reproductores) |
-| Pantalla negra en una app | La app impide la captura (FLAG_SECURE) |
-| El micrófono hace eco | Usa audífonos en el PC |
-| El códec aparece como VP8 | El teléfono no ofrece H.264 por hardware a WebRTC; es normal |
+| Android 10 o superior | Windows 10 u 11 de 64 bits |
 
-## Cómo funciona
+## Instalación
 
-    Android                                       Windows
-    MediaProjection → WebRTC (vídeo) ───────────→ <video>
-    Micrófono       → WebRTC (audio Opus) ──────→ <audio>
-    Audio interno   → DataChannel (PCM 48 kHz) ─→ AudioWorklet
-    SDP / ICE       ←──── WebSocket :8765 ──────→ servidor local
+**En el PC**
+1. Descarga el archivo `.exe` y ábrelo.
+2. Si Windows muestra una advertencia, es porque el instalador no está firmado. Si lo descargaste de esta página, pulsa **Más información → Ejecutar de todas formas**.
+3. Cuando el firewall pregunte, permite el acceso en **redes privadas**.
 
-- `android/`: Kotlin + Jetpack Compose.
-- `desktop/`: Electron. `npm ci`, `npm start` para probar, `npm run dist` para el instalador.
+**En el celular**
+1. Descarga el archivo `.apk` y ábrelo.
+2. Android te pedirá permiso para instalar aplicaciones de origen desconocido. Acéptalo para esta instalación.
 
-## Limitaciones de 0.1.0
+## Cómo usarlo
 
-- La señalización (`ws://`) no va cifrada: úsalo solo en una red de confianza. El vídeo y el audio sí van cifrados (DTLS-SRTP).
-- El audio interno consume unos 1,5 Mbps y su sincronía con el vídeo es aproximada.
-- Para cambiar la calidad hay que detener y volver a iniciar.
-- Sin detección automática del PC, reconexión automática ni adaptación propia de calidad (WebRTC ya ajusta bitrate y resolución por su cuenta).
+1. Conecta el celular y el PC a la **misma red WiFi**.
+2. Abre MRNode Cast en el PC. Verás una **dirección IP** y un **código de 6 dígitos**.
+3. Abre MRNode Cast en el celular y escribe esa IP y ese código.
+4. Elige la calidad y el audio. Para empezar: **720p, 30 FPS, audio Interno**.
+5. Pulsa **Iniciar transmisión**, acepta los permisos y elige compartir **toda la pantalla**.
+
+El código cambia después de cada sesión. Para cambiar la calidad, detén la transmisión y vuelve a iniciarla.
+
+## Si algo no funciona
+
+| Problema | Solución |
+|---|---|
+| No conecta | Misma WiFi (no la de invitados), IP y código correctos, VPN apagada |
+| El PC muestra varias IP | Usa la de la red WiFi o Ethernet |
+| Conecta pero no se ve | Permite MRNode Cast en el firewall de Windows |
+| Va lento o se corta | Baja a 720p y 30 FPS; usa WiFi de 5 GHz |
+| Una app no suena | Algunas apps no permiten capturar su audio |
+| Una app se ve en negro | Algunas apps bloquean la captura de pantalla |
+| Se oye eco | Usa audífonos |
+
+## Privacidad
+
+- La imagen y el sonido van directo de tu celular a tu PC, cifrados.
+- No hay cuentas, servidores externos ni rastreo.
+- El paso inicial de conexión (IP y código) no va cifrado: úsalo solo en redes de confianza.
+- Mientras transmites se ve **todo** lo que aparece en tu pantalla, incluidas las notificaciones.
+- La app incluye un anuncio fijo de MRNode Chat, sin redes publicitarias.
+
+## Apoya el proyecto
+
+[Donar con PayPal](https://www.paypal.com/donate/?hosted_button_id=3KN8HY4ECQQZA)
+
+## Más de MRNode
+
+[**MRNode Chat**](https://github.com/mrnodelive/mrnodechat): mensajería descentralizada y cifrada. Activar tu nodo cuesta 1 MRL.
+
+## Para desarrolladores
+
+- `android/`: Kotlin, Jetpack Compose y WebRTC.
+- `desktop/`: Electron. `npm ci`, `npm start` y `npm run dist`.
+- GitHub Actions compila el APK y el instalador (pestaña **Actions**).
