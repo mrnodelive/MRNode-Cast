@@ -10,6 +10,8 @@ let pcmGain = null;
 let statsTimer = null;
 let last = null;
 let queue = Promise.resolve();
+let phone = {};
+const history = []; // último minuto de mediciones, se conserva al desconectar
 
 async function initAudio() {
   audioCtx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
@@ -24,10 +26,10 @@ const audioReady = initAudio().catch((e) => { $('error').textContent = `Audio no
 function closePeer() {
   clearInterval(statsTimer);
   pc?.close();
-  pc = null; pendingIce = []; last = null;
+  pc = null; pendingIce = []; last = null; phone = {};
   video.srcObject = null; mic.srcObject = null;
   document.body.classList.remove('live');
-  for (const id of ['sRes', 'sFps', 'sBitrate', 'sRtt', 'sBuffer', 'sLost', 'sCodec']) $(id).textContent = '--';
+  for (const id of ['sRes', 'sFps', 'sBitrate', 'sRtt', 'sBuffer', 'sLost', 'sCodec', 'sPhone']) $(id).textContent = '--';
 }
 
 async function handleOffer(sdp) {
@@ -77,6 +79,7 @@ async function updateStats() {
   if (!pc) return;
   const stats = await pc.getStats();
   let inbound, pair;
+  let mbps = 0;
   stats.forEach((r) => {
     if (r.type === 'inbound-rtp' && r.kind === 'video') inbound = r;
     if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r;
@@ -90,11 +93,20 @@ async function updateStats() {
   if (codec) $('sCodec').textContent = codec.mimeType.split('/')[1];
   if (last) {
     const secs = (inbound.timestamp - last.timestamp) / 1000;
-    $('sBitrate').textContent = `${(((inbound.bytesReceived - last.bytesReceived) * 8) / secs / 1e6).toFixed(1)} Mbps`;
+    mbps = ((inbound.bytesReceived - last.bytesReceived) * 8) / secs / 1e6;
+    $('sBitrate').textContent = `${mbps.toFixed(1)} Mbps`;
     const n = inbound.jitterBufferEmittedCount - last.jitterBufferEmittedCount;
     if (n > 0) $('sBuffer').textContent = `${Math.round(((inbound.jitterBufferDelay - last.jitterBufferDelay) / n) * 1000)} ms`;
   }
   last = inbound;
+  history.push([
+    `${inbound.frameWidth || '?'}x${inbound.frameHeight || '?'}`, `rx=${Math.round(inbound.framesPerSecond || 0)}fps`,
+    `${mbps.toFixed(1)}Mbps`, `rtt=${$('sRtt').textContent}`, `buf=${$('sBuffer').textContent}`,
+    `perdidos=${inbound.packetsLost ?? 0}`, `descartados=${inbound.framesDropped ?? 0}`, `congelados=${inbound.freezeCount ?? 0}`,
+    `${$('sCodec').textContent}/${inbound.decoderImplementation || '?'}`,
+    `captura=${phone.captureFps ?? '?'}`, `envia=${phone.sendFps ?? '?'}`, `codificador=${phone.encoder ?? '?'}`, `limite=${phone.limit ?? '?'}`,
+  ].join(' | '));
+  history.splice(0, history.length - 60);
 }
 
 async function onSignal(msg) {
@@ -102,6 +114,9 @@ async function onSignal(msg) {
   else if (msg.type === 'ice') {
     if (pc?.remoteDescription) await pc.addIceCandidate(msg.candidate);
     else pendingIce.push(msg.candidate);
+  } else if (msg.type === 'stats') {
+    phone = msg.data || {};
+    $('sPhone').textContent = `${Math.round(phone.captureFps || 0)} / ${Math.round(phone.sendFps || 0)} fps`;
   } else if (msg.type === 'bye') closePeer();
 }
 // En serie: un candidato ICE no debe adelantarse a la oferta.
@@ -140,6 +155,15 @@ try { const v = localStorage.getItem('smooth'); if (['0', '50', '100'].includes(
 $('smooth').onchange = (e) => {
   for (const r of pc?.getReceivers() || []) r.jitterBufferTarget = Number(e.target.value);
   try { localStorage.setItem('smooth', e.target.value); } catch {}
+};
+
+$('copyDiag').onclick = async () => {
+  const text = history.length ? history.join('\n') : 'Sin datos todavía: inicia una transmisión.';
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copyDiag').textContent = 'Copiado';
+  } catch (e) { $('error').textContent = `No se pudo copiar: ${e.message}`; }
+  setTimeout(() => { $('copyDiag').textContent = 'Copiar diagnóstico'; }, 2000);
 };
 
 for (const b of document.querySelectorAll('[data-link]')) b.onclick = () => window.cast.openLink(b.dataset.link);

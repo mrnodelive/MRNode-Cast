@@ -7,6 +7,7 @@ import android.media.MediaRecorder
 import android.media.projection.MediaProjection
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -52,6 +53,29 @@ class CastSession(
     private val pendingIce = mutableListOf<IceCandidate>()
     private var remoteReady = false
     private var contentSize: FrameSize? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    // Cada segundo envía al PC cuántos FPS captura y codifica el teléfono (para diagnosticar tirones).
+    private val statsTask: Runnable = object : Runnable {
+        override fun run() {
+            if (stopped) return
+            peer?.getStats { report ->
+                val data = JSONObject()
+                for (stat in report.statsMap.values) {
+                    val m = stat.members
+                    if (m["kind"] != "video") continue
+                    if (stat.type == "media-source") data.put("captureFps", m["framesPerSecond"])
+                    if (stat.type == "outbound-rtp") {
+                        data.put("sendFps", m["framesPerSecond"])
+                        data.put("encoder", m["encoderImplementation"])
+                        data.put("limit", m["qualityLimitationReason"])
+                    }
+                }
+                handler.post { if (!stopped) send(JSONObject().put("type", "stats").put("data", data)) }
+            }
+            handler.postDelayed(this, 1000)
+        }
+    }
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() = finish("Android detuvo la captura")
@@ -179,7 +203,9 @@ class CastSession(
         val pc = f.createPeerConnection(rtc, observer) ?: return finish("No se pudo iniciar WebRTC")
         peer = pc
 
+        keepWifiAwake()
         addVideo(f, pc, eglBase)
+        handler.postDelayed(statsTask, 1000)
 
         if (config.audio.mic) {
             val source = f.createAudioSource(MediaConstraints())
@@ -211,12 +237,23 @@ class CastSession(
         }, MediaConstraints())
     }
 
+    // El ahorro de energía del WiFi provoca pausas periódicas.
+    private fun keepWifiAwake() {
+        @Suppress("DEPRECATION")
+        val lockMode = if (Build.VERSION.SDK_INT >= 34) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        wifiLock = context.getSystemService(WifiManager::class.java)
+            .createWifiLock(lockMode, "mrnode:cast")
+            .apply { acquire() }
+    }
+
     private fun addVideo(f: PeerConnectionFactory, pc: PeerConnection, eglBase: EglBase) {
         val metrics = Screen.metrics(context)
         val full = contentSize ?: FrameSize(metrics.widthPixels, metrics.heightPixels)
         val size = Screen.scale(full.width, full.height, config.shortSide)
 
-        val source = f.createVideoSource(true)
+        // "Pantalla compartida" optimiza para texto quieto; para movimiento se trata como vídeo.
+        val source = f.createVideoSource(config.mode == VideoMode.SHARP)
         source.adaptOutputFormat(size.width, size.height, config.fps)
         val helper = SurfaceTextureHelper.create("screen", eglBase.eglBaseContext)
         helper.setTextureSize(size.width, size.height)
@@ -316,6 +353,8 @@ class CastSession(
             if (stopped) return@post
             stopped = true
             CastStatus.message = reason
+            handler.removeCallbacks(statsTask)
+            wifiLock?.let { if (it.isHeld) it.release() }
             socket?.close(1000, "bye")
             client?.dispatcher?.executorService?.shutdown()
 

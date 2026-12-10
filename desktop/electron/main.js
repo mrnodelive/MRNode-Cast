@@ -41,7 +41,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
   protocol.handle('app', servePage);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) =>
-    cb(permission === 'fullscreen' || permission === 'speaker-selection'));
+    cb(permission === 'fullscreen' || permission === 'speaker-selection' || permission === 'clipboard-sanitized-write'));
 
   win = new BrowserWindow({
     width: 1180, height: 760, minWidth: 860, minHeight: 560,

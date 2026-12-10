@@ -38,7 +38,7 @@ function startSignaling({ port = 8765, getCode, onMessage, onStatus }) {
         onStatus({ connected: true, device: String(msg.device || 'Android').slice(0, 60) });
         return;
       }
-      if (['offer', 'ice', 'config', 'bye'].includes(msg.type)) onMessage(msg);
+      if (['offer', 'ice', 'config', 'stats', 'bye'].includes(msg.type)) onMessage(msg);
     });
 
     ws.on('close', () => {
