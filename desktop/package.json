@@ -1,0 +1,47 @@
+{
+  "name": "mrnode-cast",
+  "productName": "MRNode Cast",
+  "version": "0.1.0",
+  "description": "Receptor local de pantalla y audio de Android",
+  "author": "MRNode",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist": "electron-builder --win --publish never"
+  },
+  "build": {
+    "appId": "live.mrnode.cast",
+    "productName": "MRNode Cast",
+    "files": [
+      "electron/**",
+      "src/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}

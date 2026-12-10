@@ -1,0 +1,157 @@
+const $ = (id) => document.getElementById(id);
+const video = $('video');
+const mic = $('mic');
+
+let pc = null;
+let pendingIce = [];
+let audioCtx = null;
+let pcmNode = null;
+let pcmGain = null;
+let statsTimer = null;
+let last = null;
+let queue = Promise.resolve();
+
+async function initAudio() {
+  audioCtx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+  await audioCtx.audioWorklet.addModule('pcm-worklet.js');
+  pcmNode = new AudioWorkletNode(audioCtx, 'pcm-player', { outputChannelCount: [2] });
+  pcmGain = audioCtx.createGain();
+  pcmGain.gain.value = $('volInternal').value / 100;
+  pcmNode.connect(pcmGain).connect(audioCtx.destination);
+}
+const audioReady = initAudio().catch((e) => { $('error').textContent = `Audio no disponible: ${e.message}`; });
+
+function closePeer() {
+  clearInterval(statsTimer);
+  pc?.close();
+  pc = null; pendingIce = []; last = null;
+  video.srcObject = null; mic.srcObject = null;
+  document.body.classList.remove('live');
+  for (const id of ['sRes', 'sFps', 'sBitrate', 'sRtt', 'sBuffer', 'sLost', 'sCodec']) $(id).textContent = '--';
+}
+
+async function handleOffer(sdp) {
+  closePeer();
+  await audioReady;
+  await audioCtx?.resume();
+  const peer = new RTCPeerConnection({ iceServers: [] }); // solo red local
+  pc = peer;
+
+  peer.onicecandidate = (e) => { if (e.candidate) window.cast.send({ type: 'ice', candidate: e.candidate.toJSON() }); };
+  peer.ontrack = (e) => {
+    e.receiver.jitterBufferTarget = 0; // priorizar baja latencia
+    if (e.track.kind === 'video') {
+      video.srcObject = new MediaStream([e.track]);
+      document.body.classList.add('live');
+    } else {
+      mic.srcObject = new MediaStream([e.track]);
+      mic.volume = $('volMic').value / 100;
+    }
+  };
+  peer.ondatachannel = (e) => {
+    if (e.channel.label !== 'internal-audio') return;
+    e.channel.binaryType = 'arraybuffer';
+    e.channel.onmessage = (m) => pcmNode?.port.postMessage(m.data, [m.data]);
+  };
+  peer.onconnectionstatechange = () => {
+    if (peer === pc && peer.connectionState === 'failed') $('error').textContent = 'No se pudo conectar el vídeo. Revisa el firewall de Windows.';
+  };
+
+  await peer.setRemoteDescription({ type: 'offer', sdp });
+  preferH264(peer);
+  await peer.setLocalDescription(await peer.createAnswer());
+  window.cast.send({ type: 'answer', sdp: peer.localDescription.sdp });
+  for (const c of pendingIce.splice(0)) await peer.addIceCandidate(c);
+  statsTimer = setInterval(updateStats, 1000);
+}
+
+function preferH264(peer) {
+  const t = peer.getTransceivers().find((x) => x.receiver.track.kind === 'video');
+  const codecs = RTCRtpReceiver.getCapabilities('video')?.codecs;
+  if (!t?.setCodecPreferences || !codecs) return;
+  const rank = (c) => (c.mimeType === 'video/H264' ? 0 : 1);
+  t.setCodecPreferences([...codecs].sort((a, b) => rank(a) - rank(b)));
+}
+
+async function updateStats() {
+  if (!pc) return;
+  const stats = await pc.getStats();
+  let inbound, pair;
+  stats.forEach((r) => {
+    if (r.type === 'inbound-rtp' && r.kind === 'video') inbound = r;
+    if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r;
+  });
+  if (pair?.currentRoundTripTime != null) $('sRtt').textContent = `${Math.round(pair.currentRoundTripTime * 1000)} ms`;
+  if (!inbound) return;
+  if (inbound.frameWidth) $('sRes').textContent = `${inbound.frameWidth}×${inbound.frameHeight}`;
+  $('sFps').textContent = Math.round(inbound.framesPerSecond || 0);
+  $('sLost').textContent = inbound.packetsLost ?? 0;
+  const codec = stats.get(inbound.codecId);
+  if (codec) $('sCodec').textContent = codec.mimeType.split('/')[1];
+  if (last) {
+    const secs = (inbound.timestamp - last.timestamp) / 1000;
+    $('sBitrate').textContent = `${(((inbound.bytesReceived - last.bytesReceived) * 8) / secs / 1e6).toFixed(1)} Mbps`;
+    const n = inbound.jitterBufferEmittedCount - last.jitterBufferEmittedCount;
+    if (n > 0) $('sBuffer').textContent = `${Math.round(((inbound.jitterBufferDelay - last.jitterBufferDelay) / n) * 1000)} ms`;
+  }
+  last = inbound;
+}
+
+async function onSignal(msg) {
+  if (msg.type === 'offer') await handleOffer(msg.sdp);
+  else if (msg.type === 'ice') {
+    if (pc?.remoteDescription) await pc.addIceCandidate(msg.candidate);
+    else pendingIce.push(msg.candidate);
+  } else if (msg.type === 'bye') closePeer();
+}
+// En serie: un candidato ICE no debe adelantarse a la oferta.
+window.cast.onSignal((m) => { queue = queue.then(() => onSignal(m)).catch((e) => { $('error').textContent = e.message; }); });
+
+window.cast.onStatus((s) => {
+  $('status').textContent = s.connected ? `Conectado: ${s.device}` : 'Desconectado';
+  $('status').classList.toggle('on', s.connected);
+  $('code').textContent = s.code;
+  $('disconnect').disabled = !s.connected;
+  if (s.connected) $('error').textContent = '';
+  else closePeer();
+});
+window.cast.onServerError((e) => { $('error').textContent = e; });
+
+async function showInfo() {
+  const info = await window.cast.info();
+  $('code').textContent = info.code;
+  if (info.error) $('error').textContent = info.error;
+  $('ips').replaceChildren(...info.ips.map(({ name, address }) => {
+    const li = document.createElement('li');
+    const b = document.createElement('b'); b.textContent = address;
+    const small = document.createElement('small'); small.textContent = name;
+    li.append(b, small);
+    return li;
+  }));
+  if (!info.ips.length) $('ips').textContent = 'Sin red local';
+}
+showInfo();
+setInterval(showInfo, 10000);
+
+$('volInternal').oninput = (e) => { if (pcmGain) pcmGain.gain.value = e.target.value / 100; };
+$('volMic').oninput = (e) => { mic.volume = e.target.value / 100; };
+$('disconnect').onclick = () => window.cast.disconnect();
+
+const toggleFullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen());
+$('fullscreen').onclick = toggleFullscreen;
+$('stage').ondblclick = toggleFullscreen;
+
+async function listOutputs() {
+  const outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput' && d.deviceId !== 'default');
+  const selected = $('output').value;
+  $('output').replaceChildren(new Option('Predeterminada', ''), ...outs.map((d, i) => new Option(d.label || `Salida ${i + 1}`, d.deviceId)));
+  $('output').value = selected;
+}
+$('output').onchange = async (e) => {
+  try {
+    await mic.setSinkId(e.target.value);
+    await audioCtx?.setSinkId(e.target.value);
+  } catch (err) { $('error').textContent = `No se pudo cambiar la salida: ${err.message}`; }
+};
+navigator.mediaDevices.addEventListener('devicechange', listOutputs);
+listOutputs();

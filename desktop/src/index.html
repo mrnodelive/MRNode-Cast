@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' mediastream:">
+  <title>MRNode Cast</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <div id="waiting">
+      <h2>Esperando conexión del teléfono</h2>
+      <p>Abre MRNode Cast en Android y escribe la IP y el código.</p>
+    </div>
+  </main>
+  <aside>
+    <header><h1>MRNode <span>Cast</span></h1><p id="status">Desconectado</p></header>
+    <section>
+      <h3>Conexión</h3>
+      <ul id="ips"></ul>
+      <div class="label">Código de emparejamiento</div>
+      <div id="code">------</div>
+      <p id="error" role="alert"></p>
+    </section>
+    <section>
+      <h3>Audio</h3>
+      <label>Audio interno <input id="volInternal" type="range" min="0" max="100" value="100"></label>
+      <label>Micrófono <input id="volMic" type="range" min="0" max="100" value="100"></label>
+      <label>Salida <select id="output"><option value="">Predeterminada</option></select></label>
+    </section>
+    <section>
+      <h3>Rendimiento</h3>
+      <dl>
+        <dt>Resolución</dt><dd id="sRes">--</dd>
+        <dt>FPS</dt><dd id="sFps">--</dd>
+        <dt>Bitrate</dt><dd id="sBitrate">--</dd>
+        <dt>RTT de red</dt><dd id="sRtt">--</dd>
+        <dt>Búfer de vídeo</dt><dd id="sBuffer">--</dd>
+        <dt>Paquetes perdidos</dt><dd id="sLost">--</dd>
+        <dt>Códec</dt><dd id="sCodec">--</dd>
+      </dl>
+    </section>
+    <button id="fullscreen">Pantalla completa</button>
+    <button id="disconnect" class="secondary" disabled>Desconectar</button>
+  </aside>
+  <audio id="mic" autoplay></audio>
+  <script src="app.js"></script>
+</body>
+</html>
