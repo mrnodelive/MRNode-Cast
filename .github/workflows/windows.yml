@@ -15,22 +15,7 @@ jobs:
         with: { node-version: '22' }
       - run: npm ci
       - run: npm test
-      - name: Descargar scrcpy (versión y huella fijas)
-        shell: pwsh
-        run: |
-          $v = '5.0.1'
-          Invoke-WebRequest "https://github.com/Genymobile/scrcpy/releases/download/v$v/scrcpy-win64-v$v.zip" -OutFile scrcpy.zip
-          if ((Get-FileHash scrcpy.zip -Algorithm SHA256).Hash -ne 'b12a2c4ee8be317422451fc7dcf8ee20a71b5ea7ef9ad73ddd825a25316227a5') { throw 'La huella de scrcpy no coincide' }
-          Expand-Archive scrcpy.zip -DestinationPath scrcpy-tmp
-          $exe = Get-ChildItem scrcpy-tmp -Recurse -Filter scrcpy.exe | Select-Object -First 1
-          if (-not $exe) { throw 'No se encontró scrcpy.exe' }
-          New-Item -ItemType Directory -Force vendor | Out-Null
-          Move-Item $exe.Directory.FullName vendor/scrcpy
-          Invoke-WebRequest "https://raw.githubusercontent.com/Genymobile/scrcpy/v$v/LICENSE" -OutFile vendor/scrcpy/LICENSE-scrcpy.txt
       - run: npm run dist
-      - name: Comprobar que el instalador incluye scrcpy
-        shell: pwsh
-        run: if (-not (Test-Path dist/win-unpacked/resources/scrcpy/scrcpy.exe)) { throw 'El instalador quedo sin scrcpy' }
       - uses: actions/upload-artifact@v4
         with:
           name: MRNodeCast-Windows
