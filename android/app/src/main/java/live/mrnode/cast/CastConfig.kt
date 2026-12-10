@@ -19,6 +19,12 @@ enum class AudioMode(val label: String, val internal: Boolean, val mic: Boolean)
     BOTH("Ambos", true, true),
 }
 
+enum class VideoMode(val label: String, val hint: String) {
+    BALANCED("Equilibrado", "Reparte la pérdida entre nitidez y fluidez."),
+    GAMING("Juegos", "Más bitrate y prioridad a la fluidez. Necesita buena WiFi."),
+    SHARP("Nitidez", "Mantiene la resolución; puede bajar los FPS."),
+}
+
 /** shortSide = 0 significa resolución nativa. bitrateMbps = 0 significa automático. */
 data class CastConfig(
     val host: String,
@@ -27,14 +33,15 @@ data class CastConfig(
     val fps: Int,
     val bitrateMbps: Int,
     val audio: AudioMode,
+    val mode: VideoMode,
 ) {
     val bitrateBps: Int
-        get() = 1_000_000 * when {
-            bitrateMbps > 0 -> bitrateMbps
-            shortSide == 480 -> if (fps > 30) 2 else 1
-            shortSide == 720 -> if (fps > 30) 5 else 3
-            shortSide == 1080 -> if (fps > 30) 8 else 5
-            else -> if (fps > 30) 12 else 8
+        get() {
+            if (bitrateMbps > 0) return bitrateMbps * 1_000_000
+            val base = when (shortSide) { 480 -> 2.0; 720 -> 4.0; 1080 -> 8.0; else -> 12.0 }
+            val byFps = when { fps <= 30 -> 1.0; fps <= 60 -> 1.6; fps <= 90 -> 2.0; fps <= 120 -> 2.4; else -> 2.8 }
+            val byMode = if (mode == VideoMode.GAMING) 1.25 else 1.0
+            return (min(50.0, base * byFps * byMode) * 1_000_000).toInt()
         }
 }
 
@@ -45,6 +52,11 @@ object Screen {
     fun metrics(context: Context): DisplayMetrics {
         val dm = context.getSystemService(DisplayManager::class.java)
         return DisplayMetrics().also { dm.getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(it) }
+    }
+
+    fun maxRefreshRate(context: Context): Int {
+        val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        return display.supportedModes.maxOf { it.refreshRate }.roundToInt()
     }
 
     /** Conserva la proporción y redondea a múltiplos de 16 (requisito habitual del codificador). */

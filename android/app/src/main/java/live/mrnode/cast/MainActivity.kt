@@ -62,7 +62,10 @@ private fun CastScreen() {
     var bitrate by remember { mutableIntStateOf(prefs.getInt("bitrate", 0)) }
     var audio by remember { mutableStateOf(AudioMode.entries[prefs.getInt("audio", 1)]) }
 
+    var mode by remember { mutableStateOf(VideoMode.entries[prefs.getInt("mode", 0)]) }
+
     val metrics = remember { Screen.metrics(context) }
+    val refreshRate = remember { Screen.maxRefreshRate(context) }
     val size = Screen.scale(metrics.widthPixels, metrics.heightPixels, shortSide)
     val supported = remember(size, fps) { Screen.h264Supports(size, fps) }
 
@@ -96,8 +99,9 @@ private fun CastScreen() {
 
     fun start() {
         prefs.edit().putString("host", host).putInt("res", shortSide).putInt("fps", fps)
-            .putInt("bitrate", bitrate).putInt("audio", audio.ordinal).apply()
-        CastService.pendingConfig = CastConfig(host.trim(), code, shortSide, fps, bitrate, audio)
+            .putInt("bitrate", bitrate).putInt("audio", audio.ordinal)
+            .putInt("mode", mode.ordinal).apply()
+        CastService.pendingConfig = CastConfig(host.trim(), code, shortSide, fps, bitrate, audio, mode)
         val needed = buildList {
             if (audio != AudioMode.NONE) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -129,11 +133,15 @@ private fun CastScreen() {
             )
         }
         Section("Vídeo") {
-            Text("Pantalla: ${metrics.widthPixels} × ${metrics.heightPixels}", color = Muted)
+            Text("Pantalla: ${metrics.widthPixels} × ${metrics.heightPixels} · hasta $refreshRate Hz", color = Muted)
+            Choices(VideoMode.entries.map { it to it.label }, mode, editable) { mode = it }
+            Text(mode.hint, color = Muted, fontSize = 12.sp)
             Choices(listOf(480 to "480p", 720 to "720p", 1080 to "1080p", 0 to "Nativa"), shortSide, editable) { shortSide = it }
-            Choices(listOf(30 to "30 FPS", 60 to "60 FPS"), fps, editable) { fps = it }
-            Choices(listOf(0 to "Bitrate auto", 2 to "2 Mbps", 5 to "5 Mbps", 8 to "8 Mbps", 12 to "12 Mbps"), bitrate, editable) { bitrate = it }
+            Choices(listOf(30, 60, 90, 120, 144).map { it to "$it FPS" }, fps, editable) { fps = it }
+            Choices(listOf(0 to "Bitrate auto") + listOf(2, 5, 8, 12, 20, 30, 50).map { it to "$it Mbps" }, bitrate, editable) { bitrate = it }
             Text("Se enviará ${size.width} × ${size.height}", color = Muted)
+            if (fps > 60) Text("Más de 60 FPS depende del teléfono; algunos limitan la captura a 60. Compruébalo en el panel del PC.", color = Muted, fontSize = 12.sp)
+            if (fps > refreshRate + 1) Text("Tu pantalla no pasa de $refreshRate Hz.", color = LightRed)
             if (!supported) Text("Tu codificador H.264 podría no soportar esta combinación.", color = LightRed)
         }
         Section("Audio") {

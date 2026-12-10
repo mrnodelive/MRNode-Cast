@@ -39,7 +39,7 @@ async function handleOffer(sdp) {
 
   peer.onicecandidate = (e) => { if (e.candidate) window.cast.send({ type: 'ice', candidate: e.candidate.toJSON() }); };
   peer.ontrack = (e) => {
-    e.receiver.jitterBufferTarget = 0; // priorizar baja latencia
+    e.receiver.jitterBufferTarget = Number($('smooth').value); // más búfer = menos tirones
     if (e.track.kind === 'video') {
       video.srcObject = new MediaStream([e.track]);
       document.body.classList.add('live');
@@ -136,6 +136,31 @@ setInterval(showInfo, 10000);
 $('volInternal').oninput = (e) => { if (pcmGain) pcmGain.gain.value = e.target.value / 100; };
 $('volMic').oninput = (e) => { mic.volume = e.target.value / 100; };
 $('disconnect').onclick = () => window.cast.disconnect();
+try { const v = localStorage.getItem('smooth'); if (['0', '50', '100'].includes(v)) $('smooth').value = v; } catch {}
+$('smooth').onchange = (e) => {
+  for (const r of pc?.getReceivers() || []) r.jitterBufferTarget = Number(e.target.value);
+  try { localStorage.setItem('smooth', e.target.value); } catch {}
+};
+
+let usbRunning = false;
+$('usbToggle').onclick = async () => {
+  if (usbRunning) return window.cast.usbStop();
+  $('usbToggle').disabled = true;
+  $('usbStatus').textContent = 'Buscando el teléfono…';
+  const result = await window.cast.usbStart({
+    fps: Number($('uFps').value), bitrate: Number($('uBitrate').value), size: Number($('uSize').value),
+    codec: $('uCodec').value, audio: $('uAudio').value, control: $('uControl').checked,
+  });
+  $('usbToggle').disabled = false;
+  if (!result.ok) $('usbStatus').textContent = result.error;
+};
+window.cast.onUsbStatus((s) => {
+  usbRunning = s.running;
+  $('usbToggle').textContent = s.running ? 'Cerrar USB' : 'Conectar por USB';
+  if (!s.running) $('usbStatus').textContent = s.error || '';
+  else $('usbStatus').textContent = s.fps === undefined ? 'Conectado por USB' : `Conectado por USB · ${s.fps} fps`;
+});
+
 for (const b of document.querySelectorAll('[data-link]')) b.onclick = () => window.cast.openLink(b.dataset.link);
 
 const toggleFullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : $('stage').requestFullscreen());

@@ -168,7 +168,7 @@ class CastSession(
         // WebRTC codifica con MediaCodec (hardware) a través de esta fábrica.
         val f = PeerConnectionFactory.builder()
             .setAudioDeviceModule(adm)
-            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, false))
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase.eglBaseContext, true, true))
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase.eglBaseContext))
             .createPeerConnectionFactory()
         adm.release()
@@ -238,13 +238,21 @@ class CastSession(
         videoTrack = track
         val sender = pc.addTrack(track, listOf("mrnode"))
         val parameters = sender.parameters
-        parameters.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+        parameters.degradationPreference = when (config.mode) {
+            VideoMode.GAMING -> RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+            VideoMode.SHARP -> RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+            VideoMode.BALANCED -> RtpParameters.DegradationPreference.BALANCED
+        }
+        val max = config.bitrateBps
+        // En "Juegos" se fija un suelo alto para que un movimiento brusco no hunda la calidad.
+        val floor = if (config.mode == VideoMode.GAMING) max / 3 else 500_000
         parameters.encodings.forEach {
-            it.maxBitrateBps = config.bitrateBps
+            it.maxBitrateBps = max
+            it.minBitrateBps = floor
             it.maxFramerate = config.fps
         }
         sender.setParameters(parameters)
-        pc.setBitrate(500_000, config.bitrateBps / 2, config.bitrateBps)
+        pc.setBitrate(floor, if (config.mode == VideoMode.GAMING) max / 4 * 3 else max / 2, max)
     }
 
     private fun resize(width: Int, height: Int) {

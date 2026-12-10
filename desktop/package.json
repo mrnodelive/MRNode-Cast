@@ -1,7 +1,7 @@
 {
   "name": "mrnode-cast",
   "productName": "MRNode Cast",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Receptor local de pantalla y audio de Android",
   "author": "MRNode",
   "private": true,
@@ -19,6 +19,7 @@
       "src/**",
       "package.json"
     ],
+    "extraResources": [{ "from": "vendor/scrcpy", "to": "scrcpy" }],
     "directories": {
       "output": "dist"
     },
