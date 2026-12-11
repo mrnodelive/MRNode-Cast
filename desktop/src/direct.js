@@ -1,7 +1,7 @@
 // Motor directo: decodifica el H.264 con WebCodecs y pinta cada cuadro apenas está listo.
 // eslint-disable-next-line no-unused-vars
 function createDirectPlayer({ canvas, onAudio, requestKeyFrame, onError }) {
-  const context = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  const context = canvas.getContext('2d', { alpha: false });
   const stats = { frames: 0, bytes: 0, dropped: 0, width: 0, height: 0 };
   let decoder = null;
   let codec = '';
