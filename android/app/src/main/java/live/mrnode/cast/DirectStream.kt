@@ -16,7 +16,7 @@ import okio.ByteString.Companion.toByteString
 /**
  * Motor directo: la pantalla se dibuja en la superficie del codificador (sin copias intermedias)
  * y el H.264 viaja por la misma conexión local. Todo se llama desde el hilo "cast".
- * Cada mensaje lleva un byte de tipo: 2 cuadro clave, 3 cuadro normal, 4 audio interno, 5 micrófono.
+ * Cada mensaje lleva un byte de tipo: 2 cuadro clave, 3 cuadro normal, 4 a 7 audio (ver AudioPump).
  */
 class DirectStream(
     private val context: Context,
@@ -48,14 +48,15 @@ class DirectStream(
 
     fun start(width: Int, height: Int) {
         resize(width, height)
-        if (config.audio.internal) startAudio(4, projection)
-        if (config.audio.mic) startAudio(5, null)
+        if (config.audio.internal) startAudio(projection)
+        if (config.audio.mic) startAudio(null)
     }
 
-    private fun startAudio(type: Int, source: MediaProjection?) {
+    private fun startAudio(source: MediaProjection?) {
         try {
-            audio += AudioPump(source) { pcm ->
-                if (socket.queueSize() < queueLimit) socket.send(packet(type, pcm))
+            // El audio pesa poco: se descarta mucho más tarde que el vídeo para que no se corte.
+            audio += AudioPump(source, config.audioKbps * 1000) { data ->
+                if (socket.queueSize() < queueLimit + 512_000) socket.send(data.toByteString())
             }.also { it.start() }
         } catch (e: Exception) {
             CastStatus.warning = "Audio no disponible: ${e.message}"

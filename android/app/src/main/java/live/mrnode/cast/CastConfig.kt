@@ -36,6 +36,7 @@ data class CastConfig(
     val mode: VideoMode,
     val realtime: Boolean,
     val direct: Boolean,
+    val audioKbps: Int,
 ) {
     val bitrateBps: Int
         get() {

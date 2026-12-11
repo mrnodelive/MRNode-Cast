@@ -85,6 +85,8 @@ private fun CastScreen() {
 
     var direct by remember { mutableStateOf(prefs.getBoolean("direct", false)) }
 
+    var audioKbps by remember { mutableIntStateOf(prefs.getInt("audioKbps", 96)) }
+
     val size = Screen.scale(metrics.widthPixels, metrics.heightPixels, shortSide)
     val supported = remember(size, fps) { Screen.h264Supports(size, fps) }
 
@@ -119,8 +121,8 @@ private fun CastScreen() {
     fun start() {
         prefs.edit().putString("host", host).putInt("res", shortSide).putInt("fps", fps)
             .putInt("bitrate", bitrate).putInt("audio", audio.ordinal)
-            .putInt("mode", mode.ordinal).putBoolean("realtime", realtime).putBoolean("direct", direct).apply()
-        CastService.pendingConfig = CastConfig(host.trim(), code, shortSide, fps, bitrate, audio, mode, realtime, direct)
+            .putInt("mode", mode.ordinal).putBoolean("realtime", realtime).putBoolean("direct", direct).putInt("audioKbps", audioKbps).apply()
+        CastService.pendingConfig = CastConfig(host.trim(), code, shortSide, fps, bitrate, audio, mode, realtime, direct, audioKbps)
         val needed = buildList {
             if (audio != AudioMode.NONE) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -212,6 +214,10 @@ private fun CastScreen() {
         }
         Section("Audio") {
             Choices(AudioMode.entries.map { it to it.label }, audio, editable) { audio = it }
+            if (audio != AudioMode.NONE) {
+                Text("Calidad del audio", color = Muted, fontSize = 12.sp)
+                Choices(listOf(64, 96, 128).map { it to "$it kbps" }, audioKbps, editable, recommended = 96) { audioKbps = it }
+            }
         }
 
         if (CastStatus.running) {

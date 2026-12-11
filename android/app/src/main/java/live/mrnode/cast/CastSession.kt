@@ -229,14 +229,14 @@ class CastSession(
             audioTrack = track
         }
         if (config.audio.internal) {
-            val init = DataChannel.Init().apply { ordered = false; maxRetransmits = 0 }
-            val channel = pc.createDataChannel("internal-audio", init)
+            val init = DataChannel.Init().apply { ordered = true; maxRetransmits = 2 }
+            val channel = pc.createDataChannel("mrnode-audio", init)
             dataChannel = channel
             try {
-                internalAudio = AudioPump(projection) { pcm ->
+                internalAudio = AudioPump(projection, config.audioKbps * 1000) { data ->
                     // Si la red se atasca se descarta audio en vez de acumular retraso.
                     if (channel.state() == DataChannel.State.OPEN && channel.bufferedAmount() < 64_000) {
-                        channel.send(DataChannel.Buffer(ByteBuffer.wrap(pcm), true))
+                        channel.send(DataChannel.Buffer(ByteBuffer.wrap(data), true))
                     }
                 }.also { it.start() }
             } catch (e: Exception) {

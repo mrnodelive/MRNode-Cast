@@ -64,7 +64,7 @@ El código cambia después de cada sesión. Para cambiar la calidad, detén la t
 
 ## Privacidad
 
-- La imagen y el sonido van directo de tu celular a tu PC, cifrados.
+- La imagen y el sonido van directo de tu celular a tu PC. Con el **motor estándar** van cifrados; con el **motor directo no van cifrados**: úsalo solo en tu red de casa.
 - No hay cuentas, servidores externos ni rastreo.
 - El paso inicial de conexión (IP y código) no va cifrado: úsalo solo en redes de confianza.
 - Mientras transmites se ve **todo** lo que aparece en tu pantalla, incluidas las notificaciones.

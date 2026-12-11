@@ -19,7 +19,6 @@ let micGain = null;
 const bufferMs = () => Number($('smooth').value) || 0; // "rt" cuenta como 0
 function applySmoothing() {
   for (const r of pc?.getReceivers() || []) r.jitterBufferTarget = bufferMs();
-  pcmNode?.port.postMessage({ realtime: $('smooth').value === 'rt' });
 }
 const history = []; // último minuto de mediciones, se conserva al desconectar
 
@@ -38,7 +37,47 @@ async function initAudio() {
 }
 const audioReady = initAudio().catch((e) => { $('error').textContent = `Audio no disponible: ${e.message}`; });
 
+// Audio: el primer byte indica 4/5 PCM interno/micrófono y 6/7 Opus interno/micrófono.
+const opus = [null, null]; // [interno, micrófono]
+let audioTime = 0;
+const nodeFor = (isMic) => (isMic ? micNode : pcmNode);
+
+function playAudio(packet) {
+  const type = packet[0];
+  const isMic = type % 2;
+  const data = packet.slice(1);
+  if (type < 6) {
+    nodeFor(isMic)?.port.postMessage(data.buffer, [data.buffer]);
+    return;
+  }
+  if (opus[isMic]?.state !== 'configured') {
+    opus[isMic] = new AudioDecoder({
+      output: (audio) => {
+        const pcm = new Int16Array(audio.numberOfFrames * 2);
+        const plane = new Float32Array(audio.numberOfFrames);
+        for (let channel = 0; channel < 2; channel++) {
+          audio.copyTo(plane, { planeIndex: Math.min(channel, audio.numberOfChannels - 1), format: 'f32-planar' });
+          for (let i = 0; i < plane.length; i++) pcm[i * 2 + channel] = Math.max(-32768, Math.min(32767, plane[i] * 32768));
+        }
+        audio.close();
+        nodeFor(isMic)?.port.postMessage(pcm.buffer, [pcm.buffer]);
+      },
+      error: (e) => { $('error').textContent = `Audio: ${e.message}`; },
+    });
+    opus[isMic].configure({ codec: 'opus', sampleRate: 48000, numberOfChannels: 2 });
+  }
+  opus[isMic].decode(new EncodedAudioChunk({ type: 'key', timestamp: (audioTime += 20000), data }));
+}
+
+function closeAudio() {
+  for (const i of [0, 1]) {
+    if (opus[i] && opus[i].state !== 'closed') opus[i].close();
+    opus[i] = null;
+  }
+}
+
 function closePeer() {
+  closeAudio();
   clearInterval(statsTimer);
   direct?.close();
   direct = null;
@@ -56,7 +95,7 @@ function startDirect() {
   audioCtx?.resume();
   direct = createDirectPlayer({
     canvas: $('canvas'),
-    onAudio: (isMic, buffer) => (isMic ? micNode : pcmNode)?.port.postMessage(buffer, [buffer]),
+    onAudio: playAudio,
     requestKeyFrame: () => window.cast.send({ type: 'keyframe' }),
     onError: (message) => { $('error').textContent = message; },
   });
@@ -96,9 +135,9 @@ async function handleOffer(sdp) {
     }
   };
   peer.ondatachannel = (e) => {
-    if (e.channel.label !== 'internal-audio') return;
+    if (e.channel.label !== 'mrnode-audio') return;
     e.channel.binaryType = 'arraybuffer';
-    e.channel.onmessage = (m) => pcmNode?.port.postMessage(m.data, [m.data]);
+    e.channel.onmessage = (m) => playAudio(new Uint8Array(m.data));
   };
   peer.onconnectionstatechange = () => {
     if (peer === pc && peer.connectionState === 'failed') $('error').textContent = 'No se pudo conectar el vídeo. Revisa el firewall de Windows.';

@@ -62,7 +62,7 @@ function createDirectPlayer({ canvas, onAudio, requestKeyFrame, onError }) {
       const type = packet[0];
       const data = packet.subarray(1);
       if (type === 2 || type === 3) video(data, type === 2);
-      else if (type === 4 || type === 5) onAudio(type === 5, data.slice().buffer);
+      else if (type >= 4 && type <= 7) onAudio(packet);
     },
     close() { if (decoder && decoder.state !== 'closed') decoder.close(); },
   };

@@ -5,16 +5,10 @@ class PcmPlayer extends AudioWorkletProcessor {
     this.size = 48000;                 // 1 s por canal
     this.buf = [new Float32Array(this.size), new Float32Array(this.size)];
     this.read = 0; this.write = 0; this.count = 0; this.primed = false;
-    this.setRealtime(false);
-    this.port.onmessage = (e) => {
-      if (e.data instanceof ArrayBuffer) this.push(new Int16Array(e.data));
-      else this.setRealtime(e.data.realtime);
-    };
-  }
-  // Muestras en cola (48 por milisegundo): objetivo y máximo antes de saltar.
-  setRealtime(on) {
-    this.target = on ? 960 : 2880;     // 20 ms o 60 ms
-    this.limit = on ? 2880 : 9600;     // 60 ms o 200 ms
+    // Cola del audio (48 muestras por ms): no depende del suavizado de vídeo, para que no se entrecorte.
+    this.target = 3840;                // 80 ms antes de empezar a sonar
+    this.limit = 12000;                // con más de 250 ms en cola se salta al objetivo
+    this.port.onmessage = (e) => this.push(new Int16Array(e.data));
   }
   push(pcm) {
     for (let i = 0; i + 1 < pcm.length; i += 2) {
