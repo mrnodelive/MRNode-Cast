@@ -1,7 +1,7 @@
 {
   "name": "mrnode-cast",
   "productName": "MRNode Cast",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Receptor local de pantalla y audio de Android",
   "author": "Sebas Herrera",
   "private": true,

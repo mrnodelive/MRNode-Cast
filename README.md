@@ -18,6 +18,7 @@ Sin cables, sin cuentas y sin Internet: solo necesitas que el celular y el compu
 - Escuchar el audio del celular, tu micrófono o ambos, con volumen separado.
 - Elegir la calidad: 480p, 720p, 1080p o nativa, de 30 a 144 FPS (según el teléfono).
 - Modos Equilibrado, Juegos y Nitidez.
+- Motor directo para juegos: menos carga en el teléfono.
 - Tiempo real opcional: mínima latencia, aunque puede dar saltos.
 - Pausar o detener la transmisión desde el celular.
 - Ver en el PC los FPS, el bitrate y el estado de la red.

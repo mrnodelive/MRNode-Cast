@@ -5,8 +5,8 @@ const PROTOCOL = 1;
 const MAX_FAILS = 5;
 const BLOCK_MS = 60_000;
 
-function startSignaling({ port = 8765, getCode, onMessage, onStatus }) {
-  const wss = new WebSocketServer({ port, maxPayload: 256 * 1024 });
+function startSignaling({ port = 8765, getCode, onMessage, onStatus, onMedia = () => {} }) {
+  const wss = new WebSocketServer({ port, maxPayload: 8 * 1024 * 1024 });
   const fails = new Map(); // ip -> { n, until }
   let client = null;
 
@@ -15,7 +15,10 @@ function startSignaling({ port = 8765, getCode, onMessage, onStatus }) {
     let paired = false;
     const timer = setTimeout(() => { if (!paired) ws.close(4000, 'timeout'); }, 5000);
 
-    ws.on('message', (data) => {
+    ws.on('message', (data, isBinary) => {
+      // Vídeo y audio del motor directo: solo de un teléfono ya emparejado.
+      if (isBinary) return paired ? onMedia(data) : ws.close(4001, 'binary');
+      if (data.length > 256 * 1024) return ws.close(4001, 'size');
       let msg;
       try { msg = JSON.parse(data.toString()); } catch { return ws.close(4001, 'json'); }
       if (!msg || typeof msg.type !== 'string') return ws.close(4001, 'json');

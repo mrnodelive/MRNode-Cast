@@ -83,6 +83,8 @@ private fun CastScreen() {
 
     var realtime by remember { mutableStateOf(prefs.getBoolean("realtime", false)) }
 
+    var direct by remember { mutableStateOf(prefs.getBoolean("direct", false)) }
+
     val size = Screen.scale(metrics.widthPixels, metrics.heightPixels, shortSide)
     val supported = remember(size, fps) { Screen.h264Supports(size, fps) }
 
@@ -117,8 +119,8 @@ private fun CastScreen() {
     fun start() {
         prefs.edit().putString("host", host).putInt("res", shortSide).putInt("fps", fps)
             .putInt("bitrate", bitrate).putInt("audio", audio.ordinal)
-            .putInt("mode", mode.ordinal).putBoolean("realtime", realtime).apply()
-        CastService.pendingConfig = CastConfig(host.trim(), code, shortSide, fps, bitrate, audio, mode, realtime)
+            .putInt("mode", mode.ordinal).putBoolean("realtime", realtime).putBoolean("direct", direct).apply()
+        CastService.pendingConfig = CastConfig(host.trim(), code, shortSide, fps, bitrate, audio, mode, realtime, direct)
         val needed = buildList {
             if (audio != AudioMode.NONE) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -172,8 +174,13 @@ private fun CastScreen() {
             },
         ) {
             Text("Pantalla: ${metrics.widthPixels} × ${metrics.heightPixels} · hasta $refreshRate Hz", color = Muted)
-            Choices(VideoMode.entries.map { it to it.label }, mode, editable, recommended = best.mode) { mode = it }
-            Text(mode.hint, color = Muted, fontSize = 12.sp)
+            Choices(listOf(false to "Motor estándar", true to "Motor directo (juegos)"), direct, editable) { direct = it }
+            if (direct) {
+                Text("Menos trabajo para el teléfono y sin búfer. Nuevo: si falla, usa el estándar.", color = Muted, fontSize = 12.sp)
+            } else {
+                Choices(VideoMode.entries.map { it to it.label }, mode, editable, recommended = best.mode) { mode = it }
+                Text(mode.hint, color = Muted, fontSize = 12.sp)
+            }
             Choices(
                 listOf(480 to "480p", 720 to "720p", 1080 to "1080p", 0 to "Nativa"), shortSide, editable,
                 recommended = best.shortSide, allowed = { resolutionAllowed(it) },
@@ -186,12 +193,14 @@ private fun CastScreen() {
                 listOf(0 to "Bitrate auto") + listOf(2, 5, 8, 12, 20, 30, 50).map { it to "$it Mbps" }, bitrate, editable,
                 recommended = best.bitrateMbps,
             ) { bitrate = it }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Tiempo real (opcional)", color = Color.White)
-                    Text("Mínima latencia, sin guardar cuadros: puede dar saltos.", color = Muted, fontSize = 12.sp)
+            if (!direct) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Tiempo real (opcional)", color = Color.White)
+                        Text("Mínima latencia, sin guardar cuadros: puede dar saltos.", color = Muted, fontSize = 12.sp)
+                    }
+                    Switch(checked = realtime, onCheckedChange = { realtime = it }, enabled = editable)
                 }
-                Switch(checked = realtime, onCheckedChange = { realtime = it }, enabled = editable)
             }
             Text("Se enviará ${size.width} × ${size.height}", color = Muted)
             // 60 no divide exacto a 90 ni a 144 Hz: los cuadros salen desparejos.

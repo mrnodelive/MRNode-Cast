@@ -12,6 +12,9 @@ let last = null;
 let queue = Promise.resolve();
 let phone = {};
 let savedSmooth = '50';
+let direct = null;
+let micNode = null;
+let micGain = null;
 
 const bufferMs = () => Number($('smooth').value) || 0; // "rt" cuenta como 0
 function applySmoothing() {
@@ -27,17 +30,51 @@ async function initAudio() {
   pcmGain = audioCtx.createGain();
   pcmGain.gain.value = $('volInternal').value / 100;
   pcmNode.connect(pcmGain).connect(audioCtx.destination);
+  micNode = new AudioWorkletNode(audioCtx, 'pcm-player', { outputChannelCount: [2] });
+  micGain = audioCtx.createGain();
+  micGain.gain.value = $('volMic').value / 100;
+  micNode.connect(micGain).connect(audioCtx.destination);
   applySmoothing();
 }
 const audioReady = initAudio().catch((e) => { $('error').textContent = `Audio no disponible: ${e.message}`; });
 
 function closePeer() {
   clearInterval(statsTimer);
+  direct?.close();
+  direct = null;
+  $('canvas').hidden = true;
+  video.hidden = false;
   pc?.close();
   pc = null; pendingIce = []; last = null; phone = {};
   video.srcObject = null; mic.srcObject = null;
   document.body.classList.remove('live');
   for (const id of ['sRes', 'sFps', 'sBitrate', 'sRtt', 'sBuffer', 'sLost', 'sCodec', 'sPhone']) $(id).textContent = '--';
+}
+
+function startDirect() {
+  closePeer();
+  audioCtx?.resume();
+  direct = createDirectPlayer({
+    canvas: $('canvas'),
+    onAudio: (isMic, buffer) => (isMic ? micNode : pcmNode)?.port.postMessage(buffer, [buffer]),
+    requestKeyFrame: () => window.cast.send({ type: 'keyframe' }),
+    onError: (message) => { $('error').textContent = message; },
+  });
+  video.hidden = true;
+  $('canvas').hidden = false;
+  let before = { frames: 0, bytes: 0 };
+  statsTimer = setInterval(() => {
+    const s = direct.stats;
+    const fps = s.frames - before.frames;
+    const mbps = ((s.bytes - before.bytes) * 8) / 1e6;
+    before = { frames: s.frames, bytes: s.bytes };
+    $('sRes').textContent = `${s.width}×${s.height}`;
+    $('sFps').textContent = fps;
+    $('sBitrate').textContent = `${mbps.toFixed(1)} Mbps`;
+    $('sCodec').textContent = 'H.264 directo';
+    history.push(`directo | ${s.width}x${s.height} | rx=${fps}fps | ${mbps.toFixed(1)}Mbps | saltos=${s.dropped}`);
+    history.splice(0, history.length - 60);
+  }, 1000);
 }
 
 async function handleOffer(sdp) {
@@ -126,6 +163,9 @@ async function onSignal(msg) {
     // El celular activó "Tiempo real": se usa en esta sesión sin cambiar la preferencia guardada.
     $('smooth').value = msg.realtime === true ? 'rt' : savedSmooth;
     applySmoothing();
+    if (msg.engine === 'direct') {
+      startDirect();
+    }
   } else if (msg.type === 'stats') {
     phone = msg.data || {};
     $('sPhone').textContent = `${Math.round(phone.captureFps || 0)} / ${Math.round(phone.sendFps || 0)} fps`;
@@ -133,6 +173,12 @@ async function onSignal(msg) {
 }
 // En serie: un candidato ICE no debe adelantarse a la oferta.
 window.cast.onSignal((m) => { queue = queue.then(() => onSignal(m)).catch((e) => { $('error').textContent = e.message; }); });
+
+window.cast.onMedia((packet) => {
+  if (!direct) return;
+  direct.push(packet);
+  document.body.classList.add('live');
+});
 
 window.cast.onStatus((s) => {
   $('status').textContent = s.connected ? `Conectado: ${s.device}` : 'Desconectado';
@@ -165,7 +211,7 @@ showInfo();
 setInterval(showInfo, 10000);
 
 $('volInternal').oninput = (e) => { if (pcmGain) pcmGain.gain.value = e.target.value / 100; };
-$('volMic').oninput = (e) => { mic.volume = e.target.value / 100; };
+$('volMic').oninput = (e) => { mic.volume = e.target.value / 100; if (micGain) micGain.gain.value = e.target.value / 100; };
 $('disconnect').onclick = () => window.cast.disconnect();
 try { const v = localStorage.getItem('smooth'); if (['rt', '0', '50', '100'].includes(v)) savedSmooth = v; } catch {}
 $('smooth').value = savedSmooth;

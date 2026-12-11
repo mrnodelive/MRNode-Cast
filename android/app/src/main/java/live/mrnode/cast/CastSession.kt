@@ -20,6 +20,7 @@ import okhttp3.WebSocketListener
 import org.json.JSONObject
 import org.webrtc.*
 import org.webrtc.audio.JavaAudioDeviceModule
+import java.nio.ByteBuffer
 import java.util.concurrent.TimeUnit
 
 /**
@@ -49,11 +50,12 @@ class CastSession(
     private var surface: Surface? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var dataChannel: DataChannel? = null
-    private var internalAudio: InternalAudio? = null
+    private var internalAudio: AudioPump? = null
     private val pendingIce = mutableListOf<IceCandidate>()
     private var remoteReady = false
     private var contentSize: FrameSize? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var direct: DirectStream? = null
 
     // Cada segundo envía al PC cuántos FPS captura y codifica el teléfono (para diagnosticar tirones).
     private val statsTask: Runnable = object : Runnable {
@@ -111,6 +113,7 @@ class CastSession(
             videoTrack?.setEnabled(!paused)
             audioTrack?.setEnabled(!paused)
             internalAudio?.paused = paused
+            direct?.paused = paused
             CastStatus.paused = paused
         }
     }
@@ -162,9 +165,13 @@ class CastSession(
     private fun handle(msg: JSONObject) {
         when (msg.getString("type")) {
             "welcome" -> {
-                send(JSONObject().put("type", "config").put("realtime", config.realtime))
-                startStreaming()
+                send(
+                    JSONObject().put("type", "config").put("realtime", config.realtime && !config.direct)
+                        .put("engine", if (config.direct) "direct" else "webrtc")
+                )
+                if (config.direct) startDirect() else startStreaming()
             }
+            "keyframe" -> direct?.requestKeyFrame()
             "error" -> finish(msg.optString("message", "El PC rechazó la conexión"))
             "answer" -> peer?.setRemoteDescription(sdpObserver {
                 handler.post {
@@ -226,7 +233,12 @@ class CastSession(
             val channel = pc.createDataChannel("internal-audio", init)
             dataChannel = channel
             try {
-                internalAudio = InternalAudio(projection, channel).also { it.start() }
+                internalAudio = AudioPump(projection) { pcm ->
+                    // Si la red se atasca se descarta audio en vez de acumular retraso.
+                    if (channel.state() == DataChannel.State.OPEN && channel.bufferedAmount() < 64_000) {
+                        channel.send(DataChannel.Buffer(ByteBuffer.wrap(pcm), true))
+                    }
+                }.also { it.start() }
             } catch (e: Exception) {
                 CastStatus.warning = "Audio interno no disponible: ${e.message}"
             }
@@ -242,6 +254,22 @@ class CastSession(
                 }
             }
         }, MediaConstraints())
+    }
+
+    private fun startDirect() {
+        val webSocket = socket ?: return
+        keepWifiAwake()
+        val metrics = Screen.metrics(context)
+        val full = contentSize ?: FrameSize(metrics.widthPixels, metrics.heightPixels)
+        val stream = DirectStream(context, projection, config, webSocket, handler, {
+            CastStatus.live = true
+            CastStatus.message = "Transmitiendo (motor directo)"
+        }, { finish(it) })
+        direct = stream
+        stream.start(full.width, full.height)
+        if (Build.VERSION.SDK_INT < 34) {
+            context.getSystemService(DisplayManager::class.java).registerDisplayListener(displayListener, handler)
+        }
     }
 
     // El ahorro de energía del WiFi provoca pausas periódicas.
@@ -300,6 +328,10 @@ class CastSession(
     }
 
     private fun resize(width: Int, height: Int) {
+        direct?.let {
+            it.resize(width, height)
+            return
+        }
         val display = virtualDisplay ?: return
         val size = Screen.scale(width, height, config.shortSide)
         textureHelper?.setTextureSize(size.width, size.height)
@@ -367,6 +399,7 @@ class CastSession(
 
             context.getSystemService(DisplayManager::class.java).unregisterDisplayListener(displayListener)
             internalAudio?.stop()
+            direct?.stop()
             virtualDisplay?.release()
             textureHelper?.stopListening()
             videoSource?.capturerObserver?.onCapturerStopped()

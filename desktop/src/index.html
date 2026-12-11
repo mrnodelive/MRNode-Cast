@@ -11,6 +11,7 @@
   <div id="content">
   <main id="stage">
     <video id="video" autoplay playsinline muted></video>
+    <canvas id="canvas" hidden></canvas>
     <div id="waiting">
       <h2>Esperando conexión del teléfono</h2>
       <p>Abre MRNode Cast en Android y escribe la IP y el código.</p>
@@ -59,6 +60,7 @@
     <button id="disconnect" class="secondary" disabled>Desconectar</button>
   </aside>
   <audio id="mic" autoplay></audio>
+  <script src="direct.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@ app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns');
 
 // La interfaz se sirve desde app:// porque AudioWorklet no carga módulos desde file://.
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
-const PAGES = { 'index.html': 'text/html', 'styles.css': 'text/css', 'app.js': 'text/javascript', 'pcm-worklet.js': 'text/javascript', 'logo.png': 'image/png' };
+const PAGES = { 'index.html': 'text/html', 'styles.css': 'text/css', 'app.js': 'text/javascript', 'pcm-worklet.js': 'text/javascript', 'logo.png': 'image/png', 'direct.js': 'text/javascript' };
 
 function servePage(request) {
   const name = new URL(request.url).pathname.slice(1);
@@ -61,6 +61,7 @@ else app.whenReady().then(() => {
     port: PORT,
     getCode: () => code,
     onMessage: (m) => emit('signal', m),
+    onMedia: (data) => emit('media', data),
     onStatus: (s) => {
       if (!s.connected) code = newCode(); // código nuevo para cada sesión
       emit('status', { ...s, code });

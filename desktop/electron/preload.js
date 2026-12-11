@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('cast', {
   send: (msg) => ipcRenderer.send('signal', msg),
   disconnect: () => ipcRenderer.send('disconnect'),
   openLink: (key) => ipcRenderer.send('open-link', key),
+  onMedia: on('media'),
   onSignal: on('signal'),
   onStatus: on('status'),
   onServerError: on('server-error'),

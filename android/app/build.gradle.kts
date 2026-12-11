@@ -13,8 +13,8 @@ android {
         minSdk = 29
         // 35 a propósito: con 37 Android 17 exige pedir permiso de red local.
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     // La clave de firma llega desde los secretos de GitHub; nunca se guarda en el repositorio.
