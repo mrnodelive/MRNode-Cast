@@ -11,6 +11,13 @@ let statsTimer = null;
 let last = null;
 let queue = Promise.resolve();
 let phone = {};
+let savedSmooth = '50';
+
+const bufferMs = () => Number($('smooth').value) || 0; // "rt" cuenta como 0
+function applySmoothing() {
+  for (const r of pc?.getReceivers() || []) r.jitterBufferTarget = bufferMs();
+  pcmNode?.port.postMessage({ realtime: $('smooth').value === 'rt' });
+}
 const history = []; // último minuto de mediciones, se conserva al desconectar
 
 async function initAudio() {
@@ -20,6 +27,7 @@ async function initAudio() {
   pcmGain = audioCtx.createGain();
   pcmGain.gain.value = $('volInternal').value / 100;
   pcmNode.connect(pcmGain).connect(audioCtx.destination);
+  applySmoothing();
 }
 const audioReady = initAudio().catch((e) => { $('error').textContent = `Audio no disponible: ${e.message}`; });
 
@@ -41,7 +49,7 @@ async function handleOffer(sdp) {
 
   peer.onicecandidate = (e) => { if (e.candidate) window.cast.send({ type: 'ice', candidate: e.candidate.toJSON() }); };
   peer.ontrack = (e) => {
-    e.receiver.jitterBufferTarget = Number($('smooth').value); // más búfer = menos tirones
+    e.receiver.jitterBufferTarget = bufferMs(); // más búfer = menos tirones
     if (e.track.kind === 'video') {
       video.srcObject = new MediaStream([e.track]);
       document.body.classList.add('live');
@@ -104,7 +112,7 @@ async function updateStats() {
     `${mbps.toFixed(1)}Mbps`, `rtt=${$('sRtt').textContent}`, `buf=${$('sBuffer').textContent}`,
     `perdidos=${inbound.packetsLost ?? 0}`, `descartados=${inbound.framesDropped ?? 0}`, `congelados=${inbound.freezeCount ?? 0}`,
     `${$('sCodec').textContent}/${inbound.decoderImplementation || '?'}`,
-    `captura=${phone.captureFps ?? '?'}`, `envia=${phone.sendFps ?? '?'}`, `codificador=${phone.encoder ?? '?'}`, `limite=${phone.limit ?? '?'}`,
+    `captura=${phone.captureFps ?? '?'}`, `envia=${phone.sendFps ?? '?'}`, `codificador=${phone.encoder ?? '?'}`, `limite=${phone.limit ?? '?'}`, `suavizado=${$('smooth').value}`,
   ].join(' | '));
   history.splice(0, history.length - 60);
 }
@@ -114,6 +122,10 @@ async function onSignal(msg) {
   else if (msg.type === 'ice') {
     if (pc?.remoteDescription) await pc.addIceCandidate(msg.candidate);
     else pendingIce.push(msg.candidate);
+  } else if (msg.type === 'config') {
+    // El celular activó "Tiempo real": se usa en esta sesión sin cambiar la preferencia guardada.
+    $('smooth').value = msg.realtime === true ? 'rt' : savedSmooth;
+    applySmoothing();
   } else if (msg.type === 'stats') {
     phone = msg.data || {};
     $('sPhone').textContent = `${Math.round(phone.captureFps || 0)} / ${Math.round(phone.sendFps || 0)} fps`;
@@ -128,7 +140,11 @@ window.cast.onStatus((s) => {
   $('code').textContent = s.code;
   $('disconnect').disabled = !s.connected;
   if (s.connected) $('error').textContent = '';
-  else closePeer();
+  else {
+    closePeer();
+    $('smooth').value = savedSmooth;
+    applySmoothing();
+  }
 });
 window.cast.onServerError((e) => { $('error').textContent = e; });
 
@@ -151,10 +167,12 @@ setInterval(showInfo, 10000);
 $('volInternal').oninput = (e) => { if (pcmGain) pcmGain.gain.value = e.target.value / 100; };
 $('volMic').oninput = (e) => { mic.volume = e.target.value / 100; };
 $('disconnect').onclick = () => window.cast.disconnect();
-try { const v = localStorage.getItem('smooth'); if (['0', '50', '100'].includes(v)) $('smooth').value = v; } catch {}
+try { const v = localStorage.getItem('smooth'); if (['rt', '0', '50', '100'].includes(v)) savedSmooth = v; } catch {}
+$('smooth').value = savedSmooth;
 $('smooth').onchange = (e) => {
-  for (const r of pc?.getReceivers() || []) r.jitterBufferTarget = Number(e.target.value);
-  try { localStorage.setItem('smooth', e.target.value); } catch {}
+  savedSmooth = e.target.value;
+  applySmoothing();
+  try { localStorage.setItem('smooth', savedSmooth); } catch {}
 };
 
 $('copyDiag').onclick = async () => {

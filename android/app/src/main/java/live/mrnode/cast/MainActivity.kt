@@ -81,6 +81,8 @@ private fun CastScreen() {
     var bitrate by remember { mutableIntStateOf(prefs.getInt("bitrate", best.bitrateMbps)) }
     var mode by remember { mutableStateOf(VideoMode.entries[prefs.getInt("mode", best.mode.ordinal)]) }
 
+    var realtime by remember { mutableStateOf(prefs.getBoolean("realtime", false)) }
+
     val size = Screen.scale(metrics.widthPixels, metrics.heightPixels, shortSide)
     val supported = remember(size, fps) { Screen.h264Supports(size, fps) }
 
@@ -115,8 +117,8 @@ private fun CastScreen() {
     fun start() {
         prefs.edit().putString("host", host).putInt("res", shortSide).putInt("fps", fps)
             .putInt("bitrate", bitrate).putInt("audio", audio.ordinal)
-            .putInt("mode", mode.ordinal).apply()
-        CastService.pendingConfig = CastConfig(host.trim(), code, shortSide, fps, bitrate, audio, mode)
+            .putInt("mode", mode.ordinal).putBoolean("realtime", realtime).apply()
+        CastService.pendingConfig = CastConfig(host.trim(), code, shortSide, fps, bitrate, audio, mode, realtime)
         val needed = buildList {
             if (audio != AudioMode.NONE) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
@@ -184,6 +186,13 @@ private fun CastScreen() {
                 listOf(0 to "Bitrate auto") + listOf(2, 5, 8, 12, 20, 30, 50).map { it to "$it Mbps" }, bitrate, editable,
                 recommended = best.bitrateMbps,
             ) { bitrate = it }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Tiempo real (opcional)", color = Color.White)
+                    Text("Mínima latencia, sin guardar cuadros: puede dar saltos.", color = Muted, fontSize = 12.sp)
+                }
+                Switch(checked = realtime, onCheckedChange = { realtime = it }, enabled = editable)
+            }
             Text("Se enviará ${size.width} × ${size.height}", color = Muted)
             // 60 no divide exacto a 90 ni a 144 Hz: los cuadros salen desparejos.
             if (fps == 60 && (refreshRate == 90 || refreshRate == 144)) {

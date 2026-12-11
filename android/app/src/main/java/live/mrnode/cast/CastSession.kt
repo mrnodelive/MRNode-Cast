@@ -161,7 +161,10 @@ class CastSession(
 
     private fun handle(msg: JSONObject) {
         when (msg.getString("type")) {
-            "welcome" -> startStreaming()
+            "welcome" -> {
+                send(JSONObject().put("type", "config").put("realtime", config.realtime))
+                startStreaming()
+            }
             "error" -> finish(msg.optString("message", "El PC rechazó la conexión"))
             "answer" -> peer?.setRemoteDescription(sdpObserver {
                 handler.post {
@@ -181,9 +184,12 @@ class CastSession(
     // --- Captura y WebRTC ---
 
     private fun startStreaming() {
-        PeerConnectionFactory.initialize(
-            PeerConnectionFactory.InitializationOptions.builder(context).createInitializationOptions()
-        )
+        // Tiempo real: se pide al receptor mostrar cada cuadro apenas llega, sin guardarlo.
+        @Suppress("DEPRECATION")
+        val options = PeerConnectionFactory.InitializationOptions.builder(context)
+            .setFieldTrials(if (config.realtime) "WebRTC-ForceSendPlayoutDelay/min_ms:0,max_ms:0/" else "")
+            .createInitializationOptions()
+        PeerConnectionFactory.initialize(options)
         val eglBase = EglBase.create()
         egl = eglBase
         val adm = JavaAudioDeviceModule.builder(context)
@@ -210,7 +216,8 @@ class CastSession(
         if (config.audio.mic) {
             val source = f.createAudioSource(MediaConstraints())
             val track = f.createAudioTrack("mic", source)
-            pc.addTrack(track, listOf("mrnode"))
+            // En tiempo real el micrófono va aparte para que el vídeo no espere al audio.
+            pc.addTrack(track, listOf(if (config.realtime) "mrnode-mic" else "mrnode"))
             audioSource = source
             audioTrack = track
         }
